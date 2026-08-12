@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>เกมเลื่อนเลข - Sliding Puzzle</title>
+<meta name="theme-color" content="#111827">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192x192.png">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body {
+  font-family: 'Segoe UI', 'Prompt', system-ui, -apple-system, sans-serif;
+  background: radial-gradient(1200px 600px at 50% -10%, #1e293b 0%, #0f172a 45%, #0b1120 100%);
+  color: #e2e8f0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 14px 40px;
+  overflow-x: hidden;
+}
+header { text-align: center; margin-bottom: 14px; }
+header h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b 55%, #fbbf24);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 6px rgba(245,158,11,.25));
+}
+header p { font-size: 13px; color: #94a3b8; margin-top: 5px; }
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  background: #1e293b;
+  padding: 5px;
+  border-radius: 14px;
+  border: 1px solid #334155;
+  margin-bottom: 14px;
+}
+.tabs button {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 8px 18px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all .2s ease;
+}
+.tabs button.active {
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #111827;
+  box-shadow: 0 4px 14px rgba(245,158,11,.35);
+}
+.tabs button:not(.active):hover { color: #e2e8f0; }
+
+.stats {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  max-width: 460px;
+  margin-bottom: 12px;
+}
+.stat {
+  flex: 1;
+  background: rgba(30,41,59,.7);
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 8px 6px;
+  text-align: center;
+}
+.stat .val { font-size: 19px; font-weight: 800; color: #fbbf24; font-variant-numeric: tabular-nums; }
+.stat .lbl { font-size: 11px; color: #94a3b8; margin-top: 1px; }
+
+#boardWrap {
+  position: relative;
+  width: min(92vw, 430px);
+  aspect-ratio: 1 / 1;
+  margin-bottom: 14px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#board {
+  position: absolute;
+  inset: 0;
+  background: rgba(15,23,42,.85);
+  border: 1px solid #334155;
+  border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.03);
+  overflow: hidden;
+}
+.tile {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  color: #111827;
+  cursor: pointer;
+  background: linear-gradient(145deg, #fbbf24, #f59e0b);
+  box-shadow: 0 5px 14px rgba(0,0,0,.4), inset 0 2px 0 rgba(255,255,255,.45), inset 0 -3px 6px rgba(0,0,0,.25);
+  transition: transform .16s ease, box-shadow .16s ease, opacity .2s ease;
+  font-variant-numeric: tabular-nums;
+}
+.tile.win-pop { animation: pop .45s ease; }
+@keyframes pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+.tile:hover { filter: brightness(1.06); }
+.tile:active { filter: brightness(.94); }
+
+.controls {
+  display: flex;
+  gap: 10px;
+  width: min(92vw, 430px);
+}
+.btn {
+  flex: 1;
+  border: none;
+  border-radius: 14px;
+  padding: 13px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .2s ease;
+}
+.btn-new {
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #111827;
+  box-shadow: 0 6px 18px rgba(245,158,11,.35);
+}
+.btn-new:hover { transform: translateY(-1px); filter: brightness(1.05); }
+.btn-new:active { transform: translateY(0); }
+.btn-best {
+  flex: 0 0 auto;
+  background: #1e293b;
+  color: #fbbf24;
+  border: 1px solid #334155;
+  padding: 13px 16px;
+}
+.btn-best:hover { border-color: #f59e0b; }
+
+.hint { font-size: 12px; color: #64748b; margin-top: 16px; text-align: center; }
+.hint b { color: #94a3b8; }
+
+/* Win overlay */
+#overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(2,6,23,.78);
+  backdrop-filter: blur(6px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  opacity: 0;
+  transition: opacity .3s ease;
+}
+#overlay.show { display: flex; opacity: 1; }
+.win-card {
+  background: linear-gradient(160deg, #1e293b, #0f172a);
+  border: 1px solid #f59e0b55;
+  border-radius: 22px;
+  padding: 30px 34px;
+  text-align: center;
+  box-shadow: 0 24px 70px rgba(0,0,0,.6), 0 0 60px rgba(245,158,11,.15);
+  animation: cardIn .45s cubic-bezier(.34,1.56,.64,1);
+  max-width: 88vw;
+}
+@keyframes cardIn { from { transform: scale(.8); opacity: 0; } }
+.win-card h2 { font-size: 30px; margin-bottom: 6px; }
+.win-card .sub { color: #94a3b8; font-size: 14px; margin-bottom: 18px; }
+.win-result {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-bottom: 22px;
+}
+.win-result .stat { background: rgba(15,23,42,.7); }
+.record-tag {
+  display: inline-block;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #111827;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 5px 14px;
+  border-radius: 999px;
+  margin-bottom: 14px;
+  animation: pulse 1.2s infinite;
+}
+@keyframes pulse { 50% { transform: scale(1.06); } }
+#againBtn {
+  border: none;
+  border-radius: 14px;
+  padding: 14px 34px;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #111827;
+  box-shadow: 0 8px 24px rgba(245,158,11,.4);
+  transition: all .2s ease;
+}
+#againBtn:hover { transform: translateY(-2px); }
+
+/* Confetti */
+#confetti { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+.confetti-piece {
+  position: absolute;
+  top: -20px;
+  width: 10px;
+  height: 14px;
+  border-radius: 2px;
+  animation: fall linear forwards;
+}
+@keyframes fall {
+  to { transform: translateY(110vh) rotate(720deg); }
+}
+</style>
+</head>
+<body>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+</script>
+
+<header>
+  <h1>🧩 เกมเลื่อนเลข</h1>
+  <p>เลื่อนบล็อกให้เลขเรียง 1 → ครบ (เหลือช่องว่าง 1 ช่อง)</p>
+</header>
+
+<div class="tabs" id="tabs">
+  <button data-size="4" class="active">4×4</button>
+  <button data-size="5">5×5</button>
+  <button data-size="6">6×6</button>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="val" id="moves">0</div><div class="lbl">ก้าว</div></div>
+  <div class="stat"><div class="val" id="time">0:00</div><div class="lbl">เวลา</div></div>
+  <div class="stat"><div class="val" id="best">—</div><div class="lbl">สถิติดีสุด</div></div>
+</div>
+
+<div id="boardWrap">
+  <div id="board"></div>
+</div>
+
+<div class="controls">
+  <button class="btn btn-new" id="newBtn">🔀 เกมใหม่</button>
+  <button class="btn btn-best" id="bestBtn" title="ดูสถิติดีสุดทุกขนาด">🏆</button>
+</div>
+
+<p class="hint">แตะบล็อกที่ติดช่องว่าง • ปัดนิ้ว • ลูกศรคีย์บอร์ด<br><b>ชนะเมื่อเลขเรียงครบตามลำดับ</b></p>
+
+<div id="overlay">
+  <div class="win-card">
+    <div class="record-tag" id="recordTag" style="display:none">🎉 สถิติใหม่!</div>
+    <h2>🎊 ชนะแล้ว!</h2>
+    <div class="sub">เรียงเลขครบเรียบร้อย</div>
+    <div class="win-result">
+      <div class="stat"><div class="val" id="winMoves">0</div><div class="lbl">ก้าว</div></div>
+      <div class="stat"><div class="val" id="winTime">0:00</div><div class="lbl">เวลา</div></div>
+    </div>
+    <button id="againBtn">เล่นอีกครั้ง</button>
+  </div>
+</div>
+
+<div id="confetti"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const boardEl = $('board');
+  const SIZE_KEY = 'slidePuzzle_size';
+  const BEST_KEY = 'slidePuzzle_best';
+
+  let size = 4;
+  let grid = [];          // values 1..n*n-1, 0 = empty
+  let tiles = [];         // DOM elements indexed by position
+  let moves = 0;
+  let timer = null;
+  let seconds = 0;
+  let solved = false;
+
+  const best = loadBest();
+
+  function loadBest() {
+    try { return JSON.parse(localStorage.getItem(BEST_KEY)) || {}; }
+    catch { return {}; }
+  }
+  function saveBest() {
+    try { localStorage.setItem(BEST_KEY, JSON.stringify(best)); } catch {}
+  }
+  function fmtTime(s) {
+    const m = Math.floor(s / 60), r = s % 60;
+    return m + ':' + String(r).padStart(2, '0');
+  }
+
+  function setSize(n) {
+    size = n;
+    try { localStorage.setItem(SIZE_KEY, n); } catch {}
+    document.querySelectorAll('#tabs button').forEach(b =>
+      b.classList.toggle('active', +b.dataset.size === n));
+    newGame();
+  }
+
+  // Shuffle: do many random valid moves from solved state -> always solvable
+  function shuffle(n) {
+    const arr = [];
+    for (let i = 0; i < n * n; i++) arr.push((i + 1) % (n * n)); // last = 0 (empty)
+    let empty = n * n - 1;
+    const iters = n * n * 120;
+    let last = -1;
+    for (let i = 0; i < iters; i++) {
+      const r = Math.floor(empty / n), c = empty % n;
+      const opts = [];
+      if (r > 0) opts.push(empty - n);
+      if (r < n - 1) opts.push(empty + n);
+      if (c > 0) opts.push(empty - 1);
+      if (c < n - 1) opts.push(empty + 1);
+      const pick = opts[Math.floor(Math.random() * opts.length)];
+      if (pick === last) continue;
+      arr[empty] = arr[pick];
+      arr[pick] = 0;
+      last = empty;
+      empty = pick;
+    }
+    return arr;
+  }
+
+  function render() {
+    const w = boardEl.clientWidth;
+    const gap = Math.max(3, w * 0.02);
+    const pad = w * 0.02;
+    const tileSize = (w - pad * 2 - gap * (size - 1)) / size;
+    boardEl.innerHTML = '';
+    tiles = [];
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < size * size; i++) {
+      const v = grid[i];
+      if (v === 0) { tiles.push(null); continue; }
+      const d = document.createElement('div');
+      d.className = 'tile';
+      d.textContent = v;
+      d.style.width = tileSize + 'px';
+      d.style.height = tileSize + 'px';
+      d.style.fontSize = tileSize * 0.42 + 'px';
+      const col = i % size, row = (i - col) / size;
+      d.style.transform = `translate(${pad + col * (tileSize + gap)}px, ${pad + row * (tileSize + gap)}px)`;
+      d.addEventListener('click', () => {
+        const cur = tiles.indexOf(d);
+        if (cur >= 0) move(cur);
+      });
+      frag.appendChild(d);
+      tiles.push(d);
+    }
+    boardEl.appendChild(frag);
+  }
+
+  function startTimer() {
+    if (timer) return;
+    seconds = 0;
+    $('time').textContent = fmtTime(0);
+    timer = setInterval(() => {
+      seconds++;
+      $('time').textContent = fmtTime(seconds);
+    }, 1000);
+  }
+  function stopTimer() {
+    if (timer) { clearInterval(timer); timer = null; }
+  }
+
+  function isSolved() {
+    const n = size;
+    for (let i = 0; i < n * n; i++) {
+      if (grid[i] !== (i + 1) % (n * n)) return false;
+    }
+    return true;
+  }
+
+  function move(idx) {
+    if (solved) return;
+    const n = size;
+    const empty = grid.indexOf(0);
+    const er = Math.floor(empty / n), ec = empty % n;
+    const ir = Math.floor(idx / n), ic = idx % n;
+    if (Math.abs(er - ir) + Math.abs(ec - ic) !== 1) return; // not adjacent
+    grid[empty] = grid[idx];
+    grid[idx] = 0;
+    tiles[empty] = tiles[idx];
+    tiles[idx] = null;
+    swapDom(tiles[empty], idx, empty);
+    moves++;
+    $('moves').textContent = moves;
+    startTimer();
+    if (isSolved()) win();
+  }
+
+  function swapDom(tileEl, from, to) {
+    const w = boardEl.clientWidth;
+    const gap = Math.max(3, w * 0.02);
+    const pad = w * 0.02;
+    const tileSize = (w - pad * 2 - gap * (size - 1)) / size;
+    const c = to % size, r = (to - c) / size;
+    tileEl.style.transform = `translate(${pad + c * (tileSize + gap)}px, ${pad + r * (tileSize + gap)}px)`;
+  }
+
+  function win() {
+    solved = true;
+    stopTimer();
+    const key = size + 'x' + size;
+    const prev = best[key];
+    const isRecord = !prev || moves < prev.moves;
+    if (isRecord) {
+      best[key] = { moves, seconds };
+      saveBest();
+    }
+    $('best').textContent = best[key].moves + ' ก้าว';
+    $('recordTag').style.display = isRecord ? 'inline-block' : 'none';
+    $('winMoves').textContent = moves;
+    $('winTime').textContent = fmtTime(seconds);
+    $('overlay').classList.add('show');
+    launchConfetti();
+  }
+
+  function newGame() {
+    solved = false;
+    stopTimer();
+    moves = 0;
+    seconds = 0;
+    $('moves').textContent = '0';
+    $('time').textContent = '0:00';
+    const key = size + 'x' + size;
+    $('best').textContent = best[key] ? best[key].moves + ' ก้าว' : '—';
+    grid = shuffle(size);
+    render();
+  }
+
+  // ---------- Confetti ----------
+  const COLORS = ['#fbbf24', '#f59e0b', '#60a5fa', '#34d399', '#f472b6', '#a78bfa', '#f87171'];
+  function launchConfetti() {
+    const c = $('confetti');
+    c.innerHTML = '';
+    for (let i = 0; i < 110; i++) {
+      const p = document.createElement('div');
+      p.className = 'confetti-piece';
+      const sizeP = 6 + Math.random() * 8;
+      p.style.width = sizeP + 'px';
+      p.style.height = sizeP * (0.8 + Math.random() * 1.2) + 'px';
+      p.style.left = Math.random() * 100 + 'vw';
+      p.style.background = COLORS[i % COLORS.length];
+      p.style.animationDuration = (2 + Math.random() * 2.2) + 's';
+      p.style.animationDelay = (Math.random() * 0.8) + 's';
+      p.style.borderRadius = Math.random() > .5 ? '50%' : '2px';
+      c.appendChild(p);
+    }
+    setTimeout(() => { c.innerHTML = ''; }, 5200);
+  }
+
+  // ---------- Keyboard ----------
+  document.addEventListener('keydown', e => {
+    if (solved) return;
+    const n = size;
+    const empty = grid.indexOf(0);
+    const r = Math.floor(empty / n), c = empty % n;
+    let target = -1;
+    if (e.key === 'ArrowUp' && r < n - 1) target = empty + n;
+    else if (e.key === 'ArrowDown' && r > 0) target = empty - n;
+    else if (e.key === 'ArrowLeft' && c < n - 1) target = empty + 1;
+    else if (e.key === 'ArrowRight' && c > 0) target = empty - 1;
+    if (target >= 0) { e.preventDefault(); move(target); }
+  });
+
+  // ---------- Touch swipe ----------
+  let touchStart = null;
+  boardEl.addEventListener('touchstart', e => {
+    touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  }, { passive: true });
+  boardEl.addEventListener('touchend', e => {
+    if (!touchStart || solved) return;
+    const dx = e.changedTouches[0].clientX - touchStart.x;
+    const dy = e.changedTouches[0].clientY - touchStart.y;
+    touchStart = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    const n = size;
+    const empty = grid.indexOf(0);
+    const r = Math.floor(empty / n), c = empty % n;
+    let target = -1;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      if (dx > 0 && c > 0) target = empty - 1;      // swipe right -> tile from left slides right
+      else if (dx < 0 && c < n - 1) target = empty + 1;
+    } else {
+      if (dy > 0 && r > 0) target = empty - n;
+      else if (dy < 0 && r < n - 1) target = empty + n;
+    }
+    if (target >= 0) move(target);
+  }, { passive: true });
+
+  // ---------- Resize ----------
+  let resizeT;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeT);
+    resizeT = setTimeout(() => { if (!solved) render(); }, 120);
+  });
+
+  // ---------- Events ----------
+  document.querySelectorAll('#tabs button').forEach(b =>
+    b.addEventListener('click', () => setSize(+b.dataset.size)));
+  $('newBtn').addEventListener('click', () => newGame());
+  $('againBtn').addEventListener('click', () => {
+    $('overlay').classList.remove('show');
+    newGame();
+  });
+  $('bestBtn').addEventListener('click', () => {
+    const lines = Object.entries(best).map(([k, v]) => `${k} → ${v.moves} ก้าว (${fmtTime(v.seconds)})`);
+    const msg = lines.length ? lines.join('\n') : 'ยังไม่มีสถิติ';
+    alert('🏆 สถิติดีสุด\n\n' + msg);
+  });
+
+  // ---------- Init ----------
+  let savedSize = 4;
+  try { savedSize = +localStorage.getItem(SIZE_KEY) || 4; } catch {}
+  savedSize = Math.min(6, Math.max(4, savedSize));
+  size = savedSize;
+  document.querySelectorAll('#tabs button').forEach(b =>
+    b.classList.toggle('active', +b.dataset.size === size));
+  newGame();
+})();
+</script>
+</body>
+</html>
